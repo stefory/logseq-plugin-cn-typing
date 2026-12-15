@@ -1,0 +1,13 @@
+{
+  "name": "logseq-plugin-cn-typing",
+  "version": "0.1.1",
+  "description": "中文输入法下直接输入 Logseq 语法：【【 → [[]]、（（ → (())、【 + 空格 → []，适配豆包/微信键盘/微软拼音",
+  "license": "MIT",
+  "author": "stefory",
+  "main": "index.html",
+  "logseq": {
+    "id": "cn-ime",
+    "icon": "./icon.png",
+    "title": "中文输入法助手 (CN Typing Helper)"
+  }
+}
