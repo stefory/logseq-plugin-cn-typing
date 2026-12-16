@@ -409,7 +409,7 @@ async function emitBracketTrigger(textarea, emit) {
 | ------ | ---------- | --------------------------------------------- |
 | v0.1.0 | 2026-10-06 | 首个版本：A 标点转换 + B IME 矫正 + C 选中包裹；零依赖零构建；语法验证通过 |
 | v0.1.1 | 2026-12-14 | ① `combos()` 的 `《《` 系列补 `a: ""` 变体（规则 38 → 42），IME 不自动补闭合符时也能触发；② `rewrite()` 异步竞态：写回窗口内 `busy` + textarea `readOnly`，`keydown`/`input` 早退；③ `（（` 改为产出未闭合 `((` + 合成两次 keyup，由 Logseq 补 `(())` 并开块搜索（新增 §3.6）；④ `【`/`】` 补上「退格成对删除」与「闭合符跳过」（`EXTRA_PAIRS`，开括号自动补全不动）；⑤ 文档事实修正（smart-typing 现状、仓库归属、测试清单措辞）；⑥ 新增 `TESTPLAN.md`；⑦ `【【` 加 `emit: { key: "Shift", times: 1 }`，写回后合成一次 keyup 触发页面搜索（修复前中文下必须按空格才弹，新增 §3.7）；`emit` 统一为 `{ key, times }` 结构，`（（` 相应改为 `{ key: "(", times: 2 }`；⑧ 离线仿真测出的 2 个空档补齐：`【【】`、`（（）` 末尾无闭合的单次上屏形态各加一条 `a: ""` 变体（规则 42 → 45），并配套 `((）` 残留 `）` 清理规则（括号外仍走既有 `[[】` 清理组） |
-| v0.1.2 | 2026-12-16 | 加载失败可见化：`#app-container` 找不到时除 `console.warn` 外调用 `logseq.UI.showMsg(..., "warning", 6000)` 弹 toast，不再静默失效；文档补 README 演示 GIF（13s 剪辑 + 52s 完整）与相应说明 |
+| v0.1.2 | 2026-12-16 | 加载失败可见化：`#app-container` 找不到时除 `console.warn` 外调用 `logseq.UI.showMsg(..., "warning", 6000)` 弹 toast，不再静默失效；文档补 README 演示 GIF（7s 重录剪辑 + 52s 完整）与相应说明 |
 
 ---
 
@@ -423,7 +423,7 @@ async function emitBracketTrigger(textarea, emit) {
 4. ⏳ 建 GitHub 空仓 → 本地 `git init -b main` 首提交 → 配置 `remote` 推送（HTTPS 首次需认证一次）
 5. ⏳ 打 tag / Release（`v0.1.1`，zip 整个文件夹）
 6. ⏳ 收录官方市场：向 `logseq/marketplace` 仓库提 PR —— **待按其 README 核实** `plugins.edn` 条目格式与字段（`:title` / `:description` / `:repo` / `:supportsDB?` / `:author` 等）
-7. ✅ 演示素材（2026-12-16）：`assets/demo.gif`（13s 剪辑版，67KB，豆包实拍 `[[` → `[[]]` 弹搜索 → `[[测试]]`）、`assets/demo-full.gif`（52s 完整录像，432KB，含块引用/引用/包裹等）；双语 README 顶部已嵌入
+7. ✅ 演示素材（2026-12-16）：`assets/demo.gif`（7s 重录版，76KB，833×249，豆包实拍：空白 → `[[` → `[[]]` + 页面搜索弹窗 → 候选「测」→ `[[测试]]` 链路成型）、`assets/demo-full.gif`（52s 完整录像，432KB，含块引用/引用/包裹等）；双语 README 顶部已嵌入
 8. 后续版本：随 Logseq 编辑器架构变化适配
 
 ---

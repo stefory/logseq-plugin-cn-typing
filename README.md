@@ -10,7 +10,7 @@ Zero dependencies, zero build: static files only — edit `index.js` and reload 
 
 ![Chinese mode (Doubao IME): type `[[` → `[[]]` and page search pops up; type 测试 → `[[测试]]`](./assets/demo.gif)
 
-*13-second cut. [Full 52-second recording (block refs, wrapping, …)](./assets/demo-full.gif) — 432 KB.*
+*7-second clip. [Full 52-second recording (block refs, wrapping, …)](./assets/demo-full.gif) — 432 KB.*
 
 ## Features
 
