@@ -332,7 +332,11 @@
     // 第二次输入 → Logseq 语法
     if ((ch === "【" || ch === "[") && prevChar === "【" && nextChar === "】") {
       const newContent = before.value.slice(0, ss - 1) + "[[" + text + "]]" + before.value.slice(se + 1)
-      return await rewrite(t, uuid, newContent, ss + 1, ss + 1 + text.length)
+      // 光标收拢到 ]] 之前（等同手打 [[测试 的状态），再合成 Shift keyup 弹出页面搜索：
+      // 与 【【 规则同机制（§3.7），否则包裹出来的 [[ ]] 只是纯文本、不弹关联页提示
+      const ok = await rewrite(t, uuid, newContent, ss + 1 + text.length)
+      if (ok) await emitBracketTrigger(t, { key: "Shift", times: 1 })
+      return ok
     }
     if ((ch === "（" || ch === "(") && prevChar === "（" && nextChar === "）") {
       const newContent = before.value.slice(0, ss - 1) + "((" + text + "))" + before.value.slice(se + 1)

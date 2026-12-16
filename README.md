@@ -39,7 +39,7 @@ Zero dependencies, zero build: static files only — edit `index.js` and reload 
 
 Select text, then type a pair character to wrap it. Type the same character a second time to upgrade:
 
-- `【` → `【text】` → `[[text]]`
+- `【` → `【text】` → `[[text]]` (page search opens, matching pages are listed)
 - `（` → `（text）` → `((text))`
 - `「` / `『` → `「text」` → `{{text}}`
 - Also `"`, `'`, `(`, `[`, `$`, `¥` / `￥` (→ `$$`), `·` (→ backticks), `～` (→ `~~`), `《`, `«`.
