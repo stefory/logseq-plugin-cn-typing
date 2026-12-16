@@ -422,7 +422,8 @@ async function emitBracketTrigger(textarea, emit) {
 4. ⏳ 建 GitHub 空仓 → 本地 `git init -b main` 首提交 → 配置 `remote` 推送（HTTPS 首次需认证一次）
 5. ⏳ 打 tag / Release（`v0.1.1`，zip 整个文件夹）
 6. ⏳ 收录官方市场：向 `logseq/marketplace` 仓库提 PR —— **待按其 README 核实** `plugins.edn` 条目格式与字段（`:title` / `:description` / `:repo` / `:supportsDB?` / `:author` 等）
-7. 后续版本：随 Logseq 编辑器架构变化适配
+7. ✅ 演示素材（2026-12-16）：`assets/demo.gif`（13s 剪辑版，67KB，豆包实拍 `[[` → `[[]]` 弹搜索 → `[[测试]]`）、`assets/demo-full.gif`（52s 完整录像，432KB，含块引用/引用/包裹等）；双语 README 顶部已嵌入
+8. 后续版本：随 Logseq 编辑器架构变化适配
 
 ---
 
