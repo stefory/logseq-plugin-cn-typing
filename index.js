@@ -359,6 +359,11 @@
     _app = parent.document.getElementById("app-container")
     if (!_app) {
       console.warn("[cn-ime] #app-container not found — 插件未加载（可能 Logseq 编辑器架构变更）")
+      logseq.UI.showMsg(
+        "CN Typing Helper 未生效：未找到 Logseq 编辑器容器（可能 Logseq 编辑器架构变更）",
+        "warning",
+        6000,
+      )
       return
     }
     _app.addEventListener("keydown", onKeyDown)

@@ -58,7 +58,7 @@ Select text, then type a pair character to wrap it. Type the same character a se
 1. Logseq → Settings → Advanced → enable **Developer mode**
 2. Plugins → `···` (top-right) → **Load unpacked plugin**
 3. Pick this folder (the one containing `package.json`)
-4. Open DevTools (`Ctrl+Shift+I`) — you should see `#cn-ime loaded`
+4. Open DevTools (`Ctrl+Shift+I`) — you should see `#cn-ime loaded`. If the editor container can't be found, a warning toast says so instead of failing silently.
 
 Marketplace listing is planned; this section will be updated when it is published.
 

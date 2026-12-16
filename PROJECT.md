@@ -316,7 +316,7 @@ async function emitBracketTrigger(textarea, emit) {
 `Ctrl+Shift+I` 打开控制台，应看到 `#cn-ime loaded`。
 
 - 有该日志但规则不生效 → 规则问题（改 `RULES`）
-- 无该日志 → DOM 适配问题（检查 `#app-container` 是否存在）
+- 无该日志 → DOM 适配问题（检查 `#app-container` 是否存在；此时插件会弹出 warning toast 提示，不再静默失效）
 
 ### 6.3 测试清单
 
@@ -409,6 +409,7 @@ async function emitBracketTrigger(textarea, emit) {
 | ------ | ---------- | --------------------------------------------- |
 | v0.1.0 | 2026-10-06 | 首个版本：A 标点转换 + B IME 矫正 + C 选中包裹；零依赖零构建；语法验证通过 |
 | v0.1.1 | 2026-12-14 | ① `combos()` 的 `《《` 系列补 `a: ""` 变体（规则 38 → 42），IME 不自动补闭合符时也能触发；② `rewrite()` 异步竞态：写回窗口内 `busy` + textarea `readOnly`，`keydown`/`input` 早退；③ `（（` 改为产出未闭合 `((` + 合成两次 keyup，由 Logseq 补 `(())` 并开块搜索（新增 §3.6）；④ `【`/`】` 补上「退格成对删除」与「闭合符跳过」（`EXTRA_PAIRS`，开括号自动补全不动）；⑤ 文档事实修正（smart-typing 现状、仓库归属、测试清单措辞）；⑥ 新增 `TESTPLAN.md`；⑦ `【【` 加 `emit: { key: "Shift", times: 1 }`，写回后合成一次 keyup 触发页面搜索（修复前中文下必须按空格才弹，新增 §3.7）；`emit` 统一为 `{ key, times }` 结构，`（（` 相应改为 `{ key: "(", times: 2 }`；⑧ 离线仿真测出的 2 个空档补齐：`【【】`、`（（）` 末尾无闭合的单次上屏形态各加一条 `a: ""` 变体（规则 42 → 45），并配套 `((）` 残留 `）` 清理规则（括号外仍走既有 `[[】` 清理组） |
+| v0.1.2 | 2026-12-16 | 加载失败可见化：`#app-container` 找不到时除 `console.warn` 外调用 `logseq.UI.showMsg(..., "warning", 6000)` 弹 toast，不再静默失效；文档补 README 演示 GIF（13s 剪辑 + 52s 完整）与相应说明 |
 
 ---
 
