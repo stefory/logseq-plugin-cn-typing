@@ -1,7 +1,7 @@
 # logseq-plugin-cn-typing（中文输入法助手）
 
 > 中文输入法助手 —— 让中文输入法下也能直接敲出 Logseq 语法  
-> 版本 v0.1.1 ｜ 2026-10-06 创建 ｜ 2026-12-15 开源整理 ｜ MIT License
+> 版本 v0.1.4 ｜ 2026-10-06 创建 ｜ 2026-12-15 开源整理 ｜ MIT License
 
 ---
 
@@ -129,12 +129,17 @@ D:\Administrator\Documents\WorkBuddy\2026-07-13-14-17-12\logseq-plugin-smart-typ
 
 ```
 logseq-plugin-cn-typing/
+├── .gitattributes        # 统一 LF 换行符，二进制资源标记
+├── .github/
+│   └── workflows/
+│       └── release.yml   # tag v* 自动测试并打包精简 Release zip
 ├── package.json          # 插件清单（id: cn-ime，title: 中文输入法助手）
 ├── index.html            # 入口，仅引入两个脚本
-├── index.js              # 全部逻辑（358 行，IIFE，无模块系统）
+├── index.js              # 全部逻辑（约 415 行，IIFE，无模块系统）
 ├── icon.png              # 64×64 图标（Python 标准库生成的 [[ ]] 图形）
 ├── vendor/
 │   └── logseq.libs.js    # 官方 SDK（@logseq/libs dist/lsplugin.user.js，UMD，90KB）
+├── test.mjs              # 零依赖 Node 离线回归测试（node --test test.mjs）
 ├── TESTPLAN.md           # 手工测试方案（含本轮改动重点与结果记录表）
 └── README.md             # 用户向速览
 ```
@@ -253,7 +258,7 @@ async function emitBracketTrigger(textarea, emit) {
 
 **为什么是两次**：条件里要求"上一次记录的 key 也等于当前 key"。合成事件是 untrusted，但 React 照常派发 `onKeyUp`，且 `isComposing=false`、`keyCode=0`、`key="("` 不算 processed，处理器末尾会**同步**把 `last-key-code` 刷成 `"("`。所以第一次铺路、第二次触发。重复触发是安全的：若第一次就触发，文本已变 `(())`，第二次因 `wrapped-by?` 为真而无操作。
 
-**代价**：依赖 Logseq 内部实现，升级可能失效；**当前无自动兜底**，失效时文本停在 `((`，需手动补 `))`。
+**代价与兜底**：依赖 Logseq 内部实现，升级可能失效；已加 80ms 延时兜底——若文本仍停在未闭合的 `((` 且光标仍在末尾，则自动补成 `(())` 并把光标居中。
 
 ### 3.7 `【【` 的页面搜索（同一机制的另一种用法）
 
@@ -267,6 +272,8 @@ async function emitBracketTrigger(textarea, emit) {
 **代价**：同样是依赖内部实现；失效时退回"按空格才搜索"，文本不受影响。
 
 **选中包裹复用**（v0.1.3）：选中文字 → `【` → `【文字】` → 再 `【` → `[[文字]]` 后，插件先把光标收拢到 `文字` 之后（`]]` 前，等同手打 `[[文字` 的状态），再合成一次 Shift keyup → 立刻弹页面搜索，已有同名页会列在候选里。此前该路径只 rewrite 未 emit，包裹出的 `[[ ]]` 只是纯文本、不弹关联页。`（（`→`((文字))` 侧 Logseq 没有「已包裹 → 开搜索」分支（§3.6），只能保持现状。
+
+**`#mock-text` 同步等待（块末尾包裹修复）**：Logseq 内部通过镜像容器 `#mock-text` 的子节点按 `selectionStart` 索引光标位置；`updateBlock` 拉长文本（尤其是块末尾包裹 `【文字】` → `[[文字]]`）后，若 `#mock-text` 尚未重渲染完成就立刻派发 `keyup`，`get_caret_pos` 会因越界返回 `null`，进而触发 `last_index_of("", "[[") + 2 === 2`，把整段从索引 2 起误当页面名。因此 `emitBracketTrigger` 在派发 `keyup` 前会轮询等待 `#mock-text.children.length > textarea.selectionStart`（最多 150ms），超时则跳过本次合成 `keyup` 以避免错误弹窗。
 
 ---
 
@@ -348,7 +355,7 @@ async function emitBracketTrigger(textarea, emit) {
 3. **`【 ` + 空格 → `[]`** 与"想输入中文左方括号+空格"的意图冲突，遵循原版同样取舍。
 4. **页面名/块名理论上可含 `【】` / `（）`**，规则的"清理残留 `】`/`）`"在极端场景下有误伤可能（概率极低）。
 5. **仅在豆包/微信键盘/微软拼音的目标场景设计**，其他 IME 未做系统测试。
-6. **块搜索依赖合成 keyup**（见 §3.6）：`（（` 的块搜索靠连发两次合成 `keyup` 撬动 Logseq 原生分支，依赖其内部实现（`last-key-code` 判定与 `wrapped-by?` 条件）。Logseq 升级后可能失效，且**当前没有自动兜底** —— 失效时文本停在未闭合的 `((`，需手动补 `))`。
+6. **块搜索依赖合成 keyup**（见 §3.6）：`（（` 的块搜索靠连发两次合成 `keyup` 撬动 Logseq 原生分支，依赖其内部实现（`last-key-code` 判定与 `wrapped-by?` 条件）。Logseq 升级后可能失效；已加 80ms 延时兜底，失效时自动补成 `(())`（不再弹出块搜索，但文本可正常使用）。
 7. **写回窗口内可能吞字**：`rewrite()` 期间 textarea 只读，窗口内敲下的字符会被丢弃（未做合并兜底）。实测若发现丢字，需在 `await` 之后补一次「DOM 值与写回值不一致则再同步」。
 8. **合成事件是 untrusted**：若 Logseq 未来对 `keyup` 加 `isTrusted` 检查，§3.6 的机制会失效。
 
@@ -389,10 +396,11 @@ async function emitBracketTrigger(textarea, emit) {
 
 改完代码后的自检流程（交接给其他 Agent 时也按此执行）：
 
-1. **语法校验**（在插件目录下）：
+1. **语法与离线回归校验**（在插件目录下）：
    ```bash
    cd "D:\Projects\logseq-plugin-cn-typing"
    node --check index.js
+   node --test test.mjs
    ```
 2. **加载验证**：Logseq 插件页重新加载插件，控制台应打印 `#cn-ime loaded`
 3. **功能验证**：按 `TESTPLAN.md` 逐项过（§6.3 只是最小回归集）
@@ -413,6 +421,7 @@ async function emitBracketTrigger(textarea, emit) {
 | v0.1.1 | 2026-12-14 | ① `combos()` 的 `《《` 系列补 `a: ""` 变体（规则 38 → 42），IME 不自动补闭合符时也能触发；② `rewrite()` 异步竞态：写回窗口内 `busy` + textarea `readOnly`，`keydown`/`input` 早退；③ `（（` 改为产出未闭合 `((` + 合成两次 keyup，由 Logseq 补 `(())` 并开块搜索（新增 §3.6）；④ `【`/`】` 补上「退格成对删除」与「闭合符跳过」（`EXTRA_PAIRS`，开括号自动补全不动）；⑤ 文档事实修正（smart-typing 现状、仓库归属、测试清单措辞）；⑥ 新增 `TESTPLAN.md`；⑦ `【【` 加 `emit: { key: "Shift", times: 1 }`，写回后合成一次 keyup 触发页面搜索（修复前中文下必须按空格才弹，新增 §3.7）；`emit` 统一为 `{ key, times }` 结构，`（（` 相应改为 `{ key: "(", times: 2 }`；⑧ 离线仿真测出的 2 个空档补齐：`【【】`、`（（）` 末尾无闭合的单次上屏形态各加一条 `a: ""` 变体（规则 42 → 45），并配套 `((）` 残留 `）` 清理规则（括号外仍走既有 `[[】` 清理组） |
 | v0.1.2 | 2026-12-16 | 加载失败可见化：`#app-container` 找不到时除 `console.warn` 外调用 `logseq.UI.showMsg(..., "warning", 6000)` 弹 toast，不再静默失效；文档补 README 演示 GIF（7s 重录剪辑 + 52s 完整）与相应说明 |
 | v0.1.3 | 2026-12-17 | 选中包裹二次升级 `[[文字]]` 后补合成 Shift keyup（光标先收拢到 `]]` 前）→ 弹页面搜索/关联页候选，与手打 `[[` 一致；`handleSelectionWrap` 此前只 rewrite 没 emit。§3.7 补说明；README/TESTPLAN N5 同步 |
+| v0.1.4 | 2026-12-17 | ① 清理临时调试代码（`[cn-ime-dbg]` / `TEMP DEBUG`）；② 修复块末尾选中包裹后 `#mock-text` 未同步导致的 `New page:` 越界切片（`waitForMockTextReady`）；③ 选区包裹兼容多字符成对上屏（`resolveWrapKey`）；④ `combos()` 补齐 `《《` 双闭合符变体、`「『` 补齐缺失变体；⑤ `emitKeyup` 区分 `Shift`/`(` 事件参数，`（（` 增加 80ms 补全兜底；⑥ 加固 `beforeinput` 快照与 `focusout`/`cleanup` 清理；⑦ 新增零依赖离线单测 `test.mjs`、`.gitattributes` 与精简 Release zip 自动打包 workflow |
 
 ---
 
@@ -423,9 +432,17 @@ async function emitBracketTrigger(textarea, emit) {
 1. ✅ 更名：`package.json` 的 `name`、`index.html` 标题、文档标题；版本号 `0.1.1`、`author` 已补
 2. ✅ 双语文档：`README.md`（英文主）+ `README.zh-CN.md`（中文完整版）
 3. ✅ `LICENSE`（MIT）、`.gitignore` 已补
-4. ⏳ 建 GitHub 空仓 → 本地 `git init -b main` 首提交 → 配置 `remote` 推送（HTTPS 首次需认证一次）
-5. ⏳ 打 tag / Release（`v0.1.1`，zip 整个文件夹）
-6. ⏳ 收录官方市场：向 `logseq/marketplace` 仓库提 PR —— **待按其 README 核实** `plugins.edn` 条目格式与字段（`:title` / `:description` / `:repo` / `:supportsDB?` / `:author` 等）
+4. ✅ 已完成 GitHub 仓库初始化与首提交并推送至 `origin/main`
+5. ✅ Release 打包自动化：已打本地 tag `v0.1.4` 并配置 `.github/workflows/release.yml`（推送 `v*` tag 后自动跑语法/离线测试并打精简 zip 包，排除 `assets/`、`test.mjs` 等非运行时文件）
+6. ⏳ 收录官方市场：向 `logseq/marketplace` 仓库提 PR（提 PR 前请按其 README 核对 `plugins.edn` 最新字段要求）。参考条目：
+   ```clojure
+   {:title "CN Typing Helper"
+    :description "Type Logseq syntax directly while Chinese IME (Doubao / WeChat / MS Pinyin) stays on."
+    :author "stefory"
+    :repo "stefory/logseq-plugin-cn-typing"
+    :icon "icon.png"
+    :supportsDB? false}
+   ```
 7. ✅ 演示素材（2026-12-16）：`assets/demo.gif`（7s 重录版，76KB，833×249，豆包实拍：空白 → `[[` → `[[]]` + 页面搜索弹窗 → 候选「测」→ `[[测试]]` 链路成型）、`assets/demo-full.gif`（52s 完整录像，432KB，含块引用/引用/包裹等）；双语 README 顶部已嵌入
 8. 后续版本：随 Logseq 编辑器架构变化适配
 

@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check syntax and run offline tests
+        run: |
+          node --check index.js
+          node --test test.mjs
+
+      - name: Package lean plugin zip
+        run: |
+          zip -r "logseq-plugin-cn-typing-${GITHUB_REF_NAME}.zip" \
+            package.json \
+            index.html \
+            index.js \
+            icon.png \
+            vendor \
+            LICENSE \
+            README.md \
+            README.zh-CN.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: logseq-plugin-cn-typing-${{ github.ref_name }}.zip
+          generate_release_notes: true

@@ -104,7 +104,10 @@
     { b: "「「",   a: "」」", r: "{{|}}"  },
     { b: "「「",   a: "」",   r: "{{|}}"  },
     { b: "「「",   a: "",     r: "{{|}}"  },
+    { b: "「『",   a: "』」", r: "{{|}}"  },
+    { b: "「『",   a: "』",   r: "{{|}}"  },
     { b: "「『",   a: "」",   r: "{{|}}"  },
+    { b: "「『",   a: "",     r: "{{|}}"  },
   ]
   // 长 b 优先、长 a 优先（防止短规则先吃掉长模式）
   RULES.sort((x, y) =>
@@ -114,6 +117,8 @@
     const out = []
     for (const o1 of opens)
       for (const o2 of opens) {
+        for (const c1 of closes)
+          for (const c2 of closes) out.push({ b: o1 + o2, a: c1 + c2, r: repl })
         for (const c of closes) out.push({ b: o1 + o2, a: c, r: repl })
         // IME 不自动补闭合符时也要能触发：补一档 a:"" 变体（排序时同 b 长者 a 长者优先）
         out.push({ b: o1 + o2, a: "", r: repl })
@@ -178,19 +183,57 @@
   // 第一次只负责把 last-key-code 刷成该键，第二次才凑齐条件。
   // 插件自身不监听 keyup，合成事件不会被自己再处理一遍。
   function emitKeyup(textarea, key) {
+    const opts = key === "Shift"
+      ? { key: "Shift", code: "ShiftLeft", shiftKey: false }
+      : key === "("
+        ? { key: "(", code: "Digit9", shiftKey: true }
+        : { key }
     textarea.dispatchEvent(new KeyboardEvent("keyup", {
-      key,
-      code: "Digit9",
-      shiftKey: true,
+      ...opts,
       bubbles: true,
       cancelable: true,
     }))
   }
 
-  async function emitBracketTrigger(textarea, emit) {
-    for (let i = 0; i < emit.times; i++) {
-      emitKeyup(textarea, emit.key)
-      if (i < emit.times - 1) await new Promise(resolve => setTimeout(resolve, 0))
+  // Logseq 的 get_caret_pos 通过镜像容器 #mock-text 的子节点按 selectionStart 索引定位；
+  // updateBlock 拉长文本后（尤其是块末尾包裹），若 #mock-text 尚未重渲染，越界会返回 null，
+  // 导致 last_index_of("", "[[") + 2 === 2，把整段从第 2 个字符起误当页面名。
+  async function waitForMockTextReady(textarea, timeoutMs = 150) {
+    await new Promise(resolve => setTimeout(resolve, 0))
+    if (!textarea.isConnected) return false
+    const doc = parent && parent.document
+    if (!doc || typeof doc.getElementById !== "function") return true
+    const mock = doc.getElementById("mock-text")
+    if (!mock || !mock.children) return true
+    const deadline = Date.now() + timeoutMs
+    while (true) {
+      if (!textarea.isConnected) return false
+      const m = doc.getElementById("mock-text")
+      if (!m || !m.children) return true
+      if (m.children.length > textarea.selectionStart) return true
+      if (Date.now() >= deadline) return false
+      await new Promise(resolve => setTimeout(resolve, 16))
+    }
+  }
+
+  async function emitBracketTrigger(textarea, emit, fallback) {
+    const ready = await waitForMockTextReady(textarea)
+    if (!textarea.isConnected) return
+    if (ready) {
+      for (let i = 0; i < emit.times; i++) {
+        emitKeyup(textarea, emit.key)
+        if (i < emit.times - 1) await new Promise(resolve => setTimeout(resolve, 0))
+      }
+    }
+    if (fallback) {
+      setTimeout(() => {
+        if (textarea.isConnected && !busy &&
+            textarea.value === fallback.expectedValue &&
+            textarea.selectionStart === fallback.expectedCursor &&
+            textarea.selectionEnd === fallback.expectedCursor) {
+          rewrite(textarea, fallback.uuid, fallback.degradedValue, fallback.degradedCursor)
+        }
+      }, 80)
     }
   }
 
@@ -226,8 +269,9 @@
 
   function onBeforeInput(e) {
     if (!isBlockTextarea(e.target) || e.data == null) return
-    // Windows IME 会连发 beforeinput，仅记录第一次
-    if (e.data.length === 1 && e.data === snapshot.data) return
+    // Windows IME 会连发 beforeinput，选区存在时仅记录第一次
+    if (snapshot.selectionStart !== snapshot.selectionEnd &&
+        e.data.length === 1 && e.data === snapshot.data) return
     const t = e.target
     snapshot = {
       data: e.data,
@@ -235,6 +279,15 @@
       selectionStart: t.selectionStart,
       selectionEnd: t.selectionEnd,
     }
+  }
+
+  function resolveWrapKey(data) {
+    if (data.length === 1) return data
+    if (data.length === 2) {
+      const w = WRAPS.find(item => item[1] + item[2] === data)
+      return w ? w[0] : null
+    }
+    return null
   }
 
   async function onInput(e) {
@@ -245,11 +298,12 @@
     const data = e.data
 
     // 1) 选区包裹（选中文字后输入配对符）
+    const wrapKey = resolveWrapKey(data)
     if (before.selectionStart !== undefined &&
         before.selectionStart !== before.selectionEnd &&
-        data.length === 1 &&
+        wrapKey != null &&
         before.value.slice(before.selectionStart, before.selectionEnd) !== data) {
-      if (await handleSelectionWrap(t, before, data)) return
+      if (await handleSelectionWrap(t, before, wrapKey)) return
     }
 
     // 2) 规则转换（中文标点 → Logseq 语法）
@@ -276,7 +330,18 @@
       const uuid = getBlockUUID(t)
       const newContent = t.value.slice(0, startPos) + repl + t.value.slice(endPos)
       const ok = await rewrite(t, uuid, newContent, cursor)
-      if (ok && r.emit) await emitBracketTrigger(t, r.emit)
+      if (ok && r.emit) {
+        const fallback = r.emit.key === "(" && repl === "(("
+          ? {
+              uuid,
+              expectedValue: newContent,
+              expectedCursor: cursor,
+              degradedValue: newContent.slice(0, cursor) + "))" + newContent.slice(cursor),
+              degradedCursor: cursor,
+            }
+          : null
+        await emitBracketTrigger(t, r.emit, fallback)
+      }
       return ok
     }
     return false
@@ -359,6 +424,9 @@
 
   // ---------- 生命周期 ----------
   let _app = null
+  function onFocusOut() {
+    snapshot = {}
+  }
   function main() {
     _app = parent.document.getElementById("app-container")
     if (!_app) {
@@ -374,14 +442,19 @@
     _app.addEventListener("beforeinput", onBeforeInput)
     _app.addEventListener("input", onInput)
     _app.addEventListener("compositionend", onInput)
+    _app.addEventListener("focusout", onFocusOut)
     console.log("#cn-ime loaded")
   }
   function cleanup() {
     if (!_app) return
+    _app.removeEventListener("focusout", onFocusOut)
     _app.removeEventListener("compositionend", onInput)
     _app.removeEventListener("input", onInput)
     _app.removeEventListener("beforeinput", onBeforeInput)
     _app.removeEventListener("keydown", onKeyDown)
+    _app = null
+    snapshot = {}
+    busy = false
   }
 
   logseq.ready(main).catch(console.error)
